@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+# third-party models (fetched by scripts/fetch_assets.py)
+assets/menagerie/
+# generated data, checkpoints, videos
+data/
+runs/
+outputs/
+*.mp4
+*.npz

@@ -1,0 +1,20 @@
+[project]
+name = "lento-dex"
+version = "0.1.0"
+description = "Minimal-Complete Dexterous ARI for Lento 1.0 (sim-only, Allegro hand)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "mujoco>=3.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+render = ["imageio>=2.34", "imageio-ffmpeg>=0.5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["lento_dex*"]
