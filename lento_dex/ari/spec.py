@@ -105,7 +105,8 @@ class DexARI:
 
     def _record(self, name: str, args: tuple, kwargs: dict, result: Any) -> Any:
         rendered = result.render() if isinstance(result, Receipt) else repr(result)
-        self.log.append({"call": name, "args": list(args), "kwargs": dict(kwargs), "result": rendered})
+        self.log.append({"call": name, "args": list(args), "kwargs": dict(kwargs), "result": rendered,
+                         "raw": result})  # "raw" is for in-process consumers; drop it when serializing
         return result
 
     def _guard(self, name: str, fn, *args: Any, **kwargs: Any) -> Any:

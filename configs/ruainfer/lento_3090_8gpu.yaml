@@ -1,0 +1,124 @@
+# Lento stack on thu (8x RTX 3090, SM86, PCIe only), adapted from RUAInfer's
+# configs/lento/a800_8gpu.yaml. BF16 Lento split over 4 GPUs (14 GB weights
+# per GPU); Molmo and FastSAM+SigLIP2 on their own GPUs; GPUs 6-7 left free.
+# Changes vs. the A800 preset: tp 8 -> 4, local checkpoint paths, the DFlash2
+# speculative draft model dropped (not downloaded), higher memory fraction.
+name: lento
+
+gateway:
+  host: 127.0.0.1
+  port: 8080
+
+endpoints:
+  qwen27b:
+    api: openai
+    backend: vllm
+    model: /share/aaronleonardglaser-local/Lento-1.0
+    host: 127.0.0.1
+    port: 26793
+    gpus: [0, 1, 2, 3]
+    tp: 4
+    gpu_memory_utilization: 0.88
+    max_model_len: 65536
+    max_num_seqs: 4
+    max_num_batched_tokens: 4160
+    dtype: bfloat16
+    enable_prefix_caching: true
+    enable_cuda_graph: true
+    quantization:
+      kv_cache_dtype: bfloat16
+    capabilities:
+      - chat_completions
+      - tool_calling
+      - vision
+      - kv_eviction
+    args:
+      attention_backend: FLASH_ATTN
+      cudagraph_mode: FULL_AND_PIECEWISE
+      cudagraph_mm_encoder: true
+      mm_encoder_tp_mode: data
+      async_scheduling: true
+      use_v2_model_runner: true
+      prefix_caching_hash_algo: xxhash
+      mm_processor_cache_type: shm
+      allowed_local_media_path: /dev/shm/ruainfer/media
+      tool_call_parser: qwen3_coder
+      reasoning_parser: qwen3
+      mamba_cache_mode: align
+    env:
+      OMP_NUM_THREADS: "1"
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+
+  molmo:
+    api: grounder
+    backend: role_worker
+    adapter: molmo
+    runtime: vllm
+    model: /share/aaronleonardglaser-local/Molmo2-8B
+    host: 127.0.0.1
+    port: 28320
+    gpus: [4]
+    tp: 1
+    gpu_memory_utilization: 0.85
+    max_model_len: 4096
+    max_num_seqs: 8
+    dtype: bfloat16
+    enable_cuda_graph: true
+    speculative:
+      enabled: true
+      method: point_ngram
+      num_tokens: 7
+      prompt_lookup_min: 2
+      prompt_lookup_max: 3
+    plugins:
+      - molmo_point_ngram
+    capabilities:
+      - ground
+      - ground_surface
+      - verify
+      - point_xy
+    options:
+      max_crops: 6
+      compile_mm_encoder: false
+      rpc_codec: msgpack
+    env:
+      OMP_NUM_THREADS: "1"
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+
+  fastseg:
+    api: segmenter
+    backend: role_worker
+    adapter: fast_perception
+    runtime: torch
+    model: FastSAM-x+SigLIP2
+    host: 127.0.0.1
+    port: 29324
+    gpus: [5]
+    tp: 1
+    gpu_memory_utilization: 0.30
+    max_model_len: 64
+    max_num_seqs: 64
+    dtype: bfloat16
+    enable_prefix_caching: false
+    enable_cuda_graph: true
+    capabilities:
+      - perceive
+      - segment
+      - category_batch
+      - mask_rle
+    options:
+      detector_checkpoint: /share/aaronleonardglaser-local/FastSAM-x.pt
+      matcher_checkpoint: /share/aaronleonardglaser-local/siglip2-base-patch16-224
+      detector_dtype: fp16
+      prompt_mode: sam3_replace
+      fastsam_cudagraph: true
+      siglip_cudagraph: true
+      rpc_codec: msgpack
+    env:
+      OMP_NUM_THREADS: "1"
+
+roles:
+  planner: qwen27b
+  observer: qwen27b
+  grounder: molmo
+  segmenter: fastseg

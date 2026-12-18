@@ -119,6 +119,44 @@ class HandSim:
                 return True
         return False
 
+    def touched_bodies(self) -> list[int]:
+        """Bodies of target objects currently touched by any finger."""
+        out = set()
+        for i in range(self.d.ncon):
+            c = self.d.contact[i]
+            for a, b in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
+                if a in self.geom_finger and b in self.target_geoms:
+                    out.add(int(self.m.geom_bodyid[b]))
+        return sorted(out)
+
+    def max_slip_speed(self) -> float:
+        """Speed of any finger-touched object relative to the hand (m/s).
+
+        Measured at each finger contact point: object velocity minus the
+        wrist's rigid-body velocity at that point. Unlike raw fingertip sliding
+        speed, this ignores fingers legitimately sliding into place while they
+        conform. It only fires when the object moves within the grasp.
+        """
+        best = 0.0
+        res = np.zeros(6)
+        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_BODY, self.wrist_body, res, 0)
+        w_ang, w_lin = res[:3].copy(), res[3:].copy()
+        w_pos = self.d.xpos[self.wrist_body]
+        for i in range(self.d.ncon):
+            c = self.d.contact[i]
+            g1, g2 = c.geom1, c.geom2
+            if g1 in self.geom_finger and g2 in self.target_geoms:
+                g_obj = g2
+            elif g2 in self.geom_finger and g1 in self.target_geoms:
+                g_obj = g1
+            else:
+                continue
+            mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_GEOM, g_obj, res, 0)
+            v_obj = res[3:] + np.cross(res[:3], c.pos - self.d.geom_xpos[g_obj])
+            v_hand = w_lin + np.cross(w_ang, c.pos - w_pos)
+            best = max(best, float(np.linalg.norm(v_obj - v_hand)))
+        return best
+
     def contact_velocity(self, i: int) -> np.ndarray:
         """Relative velocity (geom2 minus geom1) at contact point i, in the contact frame."""
         c = self.d.contact[i]

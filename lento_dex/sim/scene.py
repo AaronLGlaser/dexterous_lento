@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-ALLEGRO_DIR = REPO / "assets" / "menagerie" / "wonik_allegro"
+ALLEGRO_DIR = REPO / "assets" / "wonik_allegro"  # vendored from MuJoCo Menagerie (BSD, see LICENSE)
 
 # Rotation that takes the Menagerie palm frame into our wrist frame. In the
 # wrist frame, +x = finger direction, -z = palm normal (palm faces down at
@@ -38,6 +38,7 @@ class ObjectSpec:
     friction: float = 1.0
     rgba: tuple[float, float, float, float] = (0.8, 0.3, 0.2, 1.0)
     free: bool = True  # False -> static fixture (e.g. a bin wall)
+    collide: bool = True  # False -> visual-only marker (e.g. a place target pad)
 
 
 @dataclass
@@ -116,9 +117,12 @@ def build_xml(spec: SceneSpec) -> str:
         body = ET.SubElement(world, "body", name=o.name, pos=_fmt(o.pos), quat=_fmt(o.quat))
         if o.free:
             ET.SubElement(body, "freejoint", name=f"{o.name}_free")
-        ET.SubElement(body, "geom", name=f"{o.name}_geom", type=o.shape, size=_fmt(o.size), rgba=_fmt(o.rgba),
-                      mass=str(o.mass), friction=f"{o.friction} 0.01 0.0005", condim="4", priority="1",
-                      solref="0.004 1", solimp="0.95 0.99 0.001")
+        geom = ET.SubElement(body, "geom", name=f"{o.name}_geom", type=o.shape, size=_fmt(o.size),
+                             rgba=_fmt(o.rgba), mass=str(o.mass), friction=f"{o.friction} 0.01 0.0005", condim="4",
+                             priority="1", solref="0.004 1", solimp="0.95 0.99 0.001")
+        if not o.collide:
+            geom.set("contype", "0")
+            geom.set("conaffinity", "0")
 
     equality = ET.SubElement(root, "equality")
     # stiff but compliant 6-DoF "arm"

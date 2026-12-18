@@ -3,7 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
-# third-party models (fetched by scripts/fetch_assets.py)
+# full MuJoCo Menagerie clone (only wonik_allegro is vendored, in assets/wonik_allegro)
 assets/menagerie/
 # generated data, checkpoints, videos
 data/
