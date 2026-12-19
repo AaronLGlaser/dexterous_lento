@@ -77,7 +77,7 @@ def build_xml(spec: SceneSpec) -> str:
     option.set("noslip_iterations", "2")  # reduces creep in long static grasps
 
     visual = ET.SubElement(root, "visual")
-    ET.SubElement(visual, "global", offwidth="640", offheight="480")
+    ET.SubElement(visual, "global", offwidth="640", offheight="640")  # RPent boundary images are 512x512
     ET.SubElement(visual, "quality", shadowsize="4096")
 
     asset = root.find("asset")

@@ -167,7 +167,8 @@ def success_report(sim, inst: TaskInstance) -> dict[str, bool]:
     pos = d.xpos[b]
     rep = {
         "on_pad": bool(np.linalg.norm(pos[:2] - inst.pad_pos) < PAD_RADIUS),
-        "resting": bool(abs(pos[2] - inst.rest_z) < 0.01 and np.linalg.norm(d.cvel[b]) < 0.1),
+        # linear speed only (cvel = [angular, linear]): thin pegs keep rocking slightly in MuJoCo 3.x
+        "resting": bool(abs(pos[2] - inst.rest_z) < 0.01 and np.linalg.norm(d.cvel[b][3:]) < 0.05),
         "released": not any(sim.finger_contacts(targets_only=True).values()),
         "upright": True,
     }
