@@ -7,7 +7,7 @@ TAG=${1:?tag}; JOBS=${2:-8}; URL=${3:-}
 ROOT=/share/aaronleonardglaser-local/lento_dex
 OUT=$ROOT/libero_eval/$TAG
 mkdir -p "$OUT"
-for suite in libero_spatial libero_object libero_goal libero_10; do for t in 0 1 2 3 4; do for s in 50 51 52; do
+for suite in libero_spatial libero_object libero_goal libero_10; do for t in 0 1 2 3 4; do for s in ${SEEDS:-50 51 52}; do
   echo "$suite $t $s"; done; done; done |
 xargs -P "$JOBS" -L 1 bash -c '
   d='"$OUT"'/${0}_t${1}_s${2}

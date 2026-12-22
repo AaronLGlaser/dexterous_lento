@@ -1,7 +1,8 @@
 [project]
 name = "lento-dex"
 version = "0.1.0"
-description = "Minimal-Complete Dexterous ARI for Lento 1.0 (sim-only, Allegro hand)"
+description = "Lento 1.0 controlling an Allegro hand through one new grasp primitive (simulation only)"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
@@ -18,3 +19,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["lento_dex*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

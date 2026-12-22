@@ -99,7 +99,7 @@ def _servo(env, rec, goal, quat, gripper, step_clip, tol, max_steps):
         env.step(a)
 
 
-def replay(run: Path, out: Path) -> Path:
+def replay(run: Path, out: Path, label: str = "Lento-Dex-v1") -> Path:
     m = re.search(r"(allegro_\w+?)_t(\d+)_s(\d+)", run.name)
     suite, task, seed = m.group(1), int(m.group(2)), int(m.group(3))
     calls = [json.loads(l) for l in open(run / "code_policy" / "calls.jsonl")]
@@ -111,7 +111,7 @@ def replay(run: Path, out: Path) -> Path:
     rec = Recorder(env)
     task_txt = env.inst.instruction
     rec.caption = f"Task: {task_txt}"
-    rec.status = f"Lento-Dex-v1  |  {run.name}"
+    rec.status = f"{label}  |  {run.name}"
     for _ in range(20):
         rec.grab()
     for c in calls:
@@ -120,7 +120,7 @@ def replay(run: Path, out: Path) -> Path:
         ex, nat = res.get("execution") or {}, res.get("native_arguments") or {}
         expl = args.get("explanation") or ""
         shown = {k: v for k, v in args.items() if k != "explanation"}
-        rec.status = f"Lento-Dex-v1  |  cell {c['cell']}  |  {tool}"
+        rec.status = f"{label}  |  cell {c['cell']}  |  {tool}"
         rec.caption = f"{tool}({', '.join(f'{k}={v}' for k, v in shown.items())})" + (f"  --  {expl}" if expl else "")
         if tool == "set_grasp":
             env.set_grasp(args.get("mode", env.sim.ctrl.mode), float(args.get("aperture", 0.0)),
@@ -139,12 +139,12 @@ def replay(run: Path, out: Path) -> Path:
             rec.grab()
     done = env.check_success()
     verdict = {True: "SUCCESS", False: "FAILED", None: "TIME LIMIT (cut off)"}[success]
-    rec.status = f"Lento-Dex-v1  |  original run: {verdict}  |  replay: {'success' if done else 'no success'}"
+    rec.status = f"{label}  |  original run: {verdict}  |  replay: {'success' if done else 'no success'}"
     rec.caption = f"Task: {task_txt}"
     for _ in range(45):
         rec.grab()
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{run.name}_{verdict.split()[0].lower()}.mp4"
+    path = out / f"{label.replace(' ', '_')}_{run.name}_{verdict.split()[0].lower()}.mp4"
     iio.imwrite(path, np.stack(rec.frames), fps=FPS, codec="libx264", quality=8)
     print(f"{path}: {len(rec.frames)} frames, original={verdict}, replay success={done}")
     return path
@@ -154,9 +154,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--out", default="videos/hd")
+    ap.add_argument("--label", default="Lento-Dex-v1")
     a = ap.parse_args()
     for r in a.runs:
-        replay(Path(r), Path(a.out))
+        replay(Path(r), Path(a.out), a.label)
 
 
 if __name__ == "__main__":

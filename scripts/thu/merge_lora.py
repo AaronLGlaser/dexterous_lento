@@ -21,4 +21,22 @@ model.save_pretrained(out, max_shard_size="5GB")
 for f in BASE.iterdir():  # tokenizer, processor, chat template, generation config
     if f.suffix in (".json", ".jinja", ".txt") and not f.name.startswith(("model", "config")):
         shutil.copy(f, out / f.name)
-print("saved", out, flush=True)
+# the architecture is unchanged: keep the original config (transformers drops e.g. partial_rotary_factor
+# when saving) and copy the MTP head that transformers does not load
+import json
+from safetensors import safe_open
+from safetensors.torch import save_file
+shutil.copy(BASE / "config.json", out / "config.json")
+ia = json.load(open(BASE / "model.safetensors.index.json"))
+ib = json.load(open(out / "model.safetensors.index.json"))
+extra = {}
+for k, f in ia["weight_map"].items():
+    if k not in ib["weight_map"]:
+        with safe_open(str(BASE / f), "pt") as h:
+            extra[k] = h.get_tensor(k)
+if extra:
+    save_file(extra, str(out / "model-mtp.safetensors"), metadata={"format": "pt"})
+    for k in extra:
+        ib["weight_map"][k] = "model-mtp.safetensors"
+    json.dump(ib, open(out / "model.safetensors.index.json", "w"), indent=2)
+print("copied", len(extra), "extra tensors; saved", out, flush=True)

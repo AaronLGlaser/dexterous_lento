@@ -6,7 +6,7 @@ TAG=${1:?tag}; JOBS=${2:-8}; URL=${3:-}
 ROOT=/share/aaronleonardglaser-local/lento_dex
 OUT=$ROOT/eval_runs/$TAG
 mkdir -p "$OUT"
-sed -E 's/allegro_grasp_t([0-9]+)_s([0-9]+)/\1 \2/' "$ROOT/sft/train_v1.holdout.txt" | grep -v '^$' |
+sed -E "s/allegro_grasp_t([0-9]+)_s([0-9]+)/\1 \2/" "${LIST:-$ROOT/sft/train_v1.holdout.txt}" | grep -v '^$' |
 xargs -P "$JOBS" -L 1 bash -c '
   d='"$OUT"'/allegro_grasp_t${0}_s${1}
   [ -f "$d/result.json" ] && exit 0

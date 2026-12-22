@@ -1,6 +1,6 @@
 """Scripted closed-loop teacher that writes cells in Lento's own API.
 
-Same strategy as teacher/scripted.py (privileged grasp plan, one cell per
+It uses a privileged grasp plan (one cell per
 decision, recovery by backing off, switching mode, raising force), but every
 cell uses the exact surface Lento sees in RPent:
 
@@ -23,7 +23,7 @@ from typing import Any
 import mujoco
 import numpy as np
 
-from lento_dex.sim.backend import wrist_rotation
+from lento_dex.ari.spec import ARIError
 from lento_dex.hand.synergy import TCP
 
 PRE_DIST = 0.08  # side stand-off before the final approach (m)
@@ -44,6 +44,19 @@ MODE_WORDS = {
     "tripod": "grip with thumb, index and middle fingertips",
     "lateral": "press the thumb against the index side of",
 }
+
+
+def wrist_rotation(approach: str, yaw_deg: float) -> np.ndarray:
+    """Wrist rotation matrix (columns = hand axes in world)."""
+    c, s = np.cos(np.radians(yaw_deg)), np.sin(np.radians(yaw_deg))
+    if approach == "top":
+        return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+    if approach == "side":
+        a = np.array([c, s, 0.0])  # approach direction = palm normal
+        z_h, y_h = -a, np.array([0.0, 0.0, 1.0])
+        x_h = np.cross(y_h, z_h)
+        return np.stack([x_h, y_h, z_h], axis=1)
+    raise ARIError(f'approach must be "top" or "side", got {approach!r}')
 
 
 def _f(x: float, nd: int = 3) -> str:

@@ -30,6 +30,7 @@ from lento_dex.hand.synergy import TCP
 from lento_dex.sim import scene as scene_mod
 from lento_dex.sim.hand_sim import HandSim
 from lento_dex.sim.tasks import TASKS, success, success_report
+from lento_dex.sim.zeroshot_tasks import ZEROSHOT_ORDER, ZEROSHOT_TASKS
 
 CONTROL_DT = 0.05  # s per env step (LIBERO / robosuite control_freq = 20 Hz)
 POS_SCALE = 0.05  # m per unit action
@@ -43,6 +44,8 @@ TASK_ORDER = ("bottle_place", "peg_place", "cube_clutter")
 SUITES = {"allegro_grasp": TASK_ORDER}
 for _t in TASK_ORDER:
     SUITES[f"allegro_{_t}"] = (_t,)
+SUITES["allegro_zeroshot"] = ZEROSHOT_ORDER  # never trained on: see lento_dex/sim/zeroshot_tasks.py
+ALL_TASKS = {**TASKS, **ZEROSHOT_TASKS}
 HAND_CONTACTS_SCHEMA = "lento_dex.hand_contacts.v1"
 PERTURBATIONS = ("shift", "wrong_mode", "underforce")
 
@@ -101,7 +104,7 @@ class AllegroLiberoEnv:
         for k in range(50):  # rare layouts leave no room for the pad: draw again, deterministically
             rng = np.random.default_rng([self.seed, self.task_index, 7, k])
             try:
-                self.inst = TASKS[self.task_name](rng)
+                self.inst = ALL_TASKS[self.task_name](rng)
                 break
             except RuntimeError:
                 continue
@@ -109,7 +112,8 @@ class AllegroLiberoEnv:
             raise RuntimeError(f"no valid layout for {self.task_name} seed {self.seed}")
         model, data = scene_mod.load(self.inst.spec)
         self._close_renderers()
-        self.sim = HandSim(model, data, target_objects=[self.inst.target])
+        goal = self.inst.params.get("goal") or {}
+        self.sim = HandSim(model, data, target_objects=goal.get("targets", [self.inst.target]))
         self.sim.ctrl.command("power", 1.0, "medium")
         self.sim.step(int(0.3 / self.sim.dt))  # settle objects and the open hand
         self.control_steps = 0

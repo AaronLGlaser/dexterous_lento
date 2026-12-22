@@ -160,8 +160,38 @@ def cube_clutter(rng) -> TaskInstance:
 TASKS = {"bottle_place": bottle_place, "peg_place": peg_place, "cube_clutter": cube_clutter}
 
 
+def _goal_report(sim, inst: TaskInstance, goal: dict) -> dict[str, bool]:
+    """Zero-shot goals (zeroshot_tasks): every target placed, resting, upright where needed, released."""
+    m, d = sim.m, sim.d
+    on, rest, up = [], [], []
+    for t in goal["targets"]:
+        b = m.body(t).id
+        pos = d.xpos[b]
+        rz = goal["rest_z"][t]
+        if goal["kind"] == "pad":
+            on.append(np.linalg.norm(pos[:2] - inst.pad_pos) < PAD_RADIUS)
+            z_ref = rz
+        elif goal["kind"] == "on_object":
+            sb = m.body(goal["support"]).id
+            sp, sh = d.xpos[sb], goal["support_half"]
+            on.append(np.linalg.norm(pos[:2] - sp[:2]) < sh)
+            z_ref = sp[2] + sh + rz
+        else:  # near_object: standing on the table beside the reference, not touching it far away
+            sp = d.xpos[m.body(goal["support"]).id]
+            gap = np.linalg.norm(pos[:2] - sp[:2]) - goal["radius"][t] - goal["radius"][goal["support"]]
+            on.append(-0.005 < gap < goal["max_gap"])
+            z_ref = rz
+        rest.append(abs(pos[2] - z_ref) < 0.012 and np.linalg.norm(d.cvel[b][3:]) < 0.05)
+        up.append(not goal["upright"].get(t) or d.xmat[b].reshape(3, 3)[2, 2] > np.cos(np.radians(20)))
+    return {"on_pad": bool(all(on)), "resting": bool(all(rest)),
+            "released": not any(sim.finger_contacts(targets_only=True).values()), "upright": bool(all(up))}
+
+
 def success_report(sim, inst: TaskInstance) -> dict[str, bool]:
     """Each success condition separately, for debugging failed episodes."""
+    goal = inst.params.get("goal")
+    if goal:
+        return _goal_report(sim, inst, goal)
     m, d = sim.m, sim.d
     b = m.body(inst.target).id
     pos = d.xpos[b]

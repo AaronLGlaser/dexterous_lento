@@ -15,7 +15,8 @@ Joint order follows MuJoCo Menagerie's Allegro model: ff(index), mf(middle),
 rf(ring), th(thumb), 4 joints each. Finger joints are [abduction, mcp, pip,
 dip]. Thumb joints are [rotation/opposition, abduction, mcp, ip].
 
-All postures are first guesses. Tune them in sim (scripts/view_postures.py).
+The pinch, tripod and power postures come from inverse kinematics
+(scripts/design_postures.py); the lateral posture was never tuned.
 """
 
 from __future__ import annotations
