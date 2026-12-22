@@ -31,18 +31,34 @@ New goals and two-grasp sequences with known objects mostly work (12/15). New ob
 
 ## Model weights
 
-No weights are stored in this repository.
-
 | Weights | Where |
 |---|---|
-| Lento 1.0 (base model) | [`RLinf/Lento-1.0`](https://huggingface.co/RLinf/Lento-1.0) on Hugging Face |
-| Lento-Dex LoRA adapter (after DAgger, 435 MB) | Not public yet. A download link will be added here. |
+| Lento-Dex LoRA adapter (after DAgger, 435 MB) | [`checkpoints/lento-dex-v2-adapter/`](checkpoints/lento-dex-v2-adapter) in this repository, stored with [Git LFS](https://git-lfs.com) |
+| Lento 1.0 (base model, about 52 GB) | [`RLinf/Lento-1.0`](https://huggingface.co/RLinf/Lento-1.0) on Hugging Face |
 
-The adapter is two files, `adapter_config.json` and `adapter_model.safetensors`. The convention is to keep them in `checkpoints/lento-dex-v2-adapter/`, which git ignores. To get a model you can serve, merge the adapter into the base weights (runs on the CPU, about 52 GB of output). Set `BASE` at the top of the script to your Lento 1.0 folder first:
+The adapter only contains our changes to Lento 1.0, so you need both.
+
+To download the adapter, install Git LFS before you clone. If you already cloned without it, run:
 
 ```bash
-python scripts/thu/merge_lora.py checkpoints/lento-dex-v2-adapter /path/to/Lento-Dex-v2
+git lfs install
+git lfs pull
 ```
+
+If you only want the code, clone with `GIT_LFS_SKIP_SMUDGE=1 git clone ...` to skip the 435 MB.
+
+### Merge the adapter into Lento
+
+The serving stack loads one complete model, so merge the adapter into the Lento 1.0 weights first:
+
+```bash
+pip install -e ".[merge]"
+python scripts/merge_adapter.py --base RLinf/Lento-1.0 --out /path/to/Lento-Dex-v2
+```
+
+`--base` takes a Hugging Face id, which is downloaded, or a local Lento 1.0 folder. The merge runs on the CPU, one weight file at a time. It needs about 52 GB of free disk space for the result, plus 52 GB for Lento 1.0 if you don't have it yet.
+
+The result has the same format as Lento 1.0. To serve it, use its folder as the `model` of `qwen27b` in `configs/ruainfer/lento_3090_8gpu.yaml` (see [Run the policy](#run-the-policy)).
 
 ## Run the simulation locally
 
@@ -61,7 +77,7 @@ The full pipeline also needs [RPent](https://github.com/RLinf/RPent/tree/dev/rpe
 The scripts in `scripts/thu/` are the ones we used on our own server. They are a reference, not a turnkey setup: **paths are hard-coded**, and they source an `env.sh` that is not included (it sets `PATH`, cache folders, the package index and the MuJoCo rendering backend). Adjust both before running anything.
 
 1. Link the hand plugin into RPent: `ln -s "$PWD/rpent_plugin/allegro" <rpent>/robots/allegro`
-2. Set the model paths in `configs/ruainfer/lento_3090_8gpu.yaml`. The `qwen27b` entry takes either Lento 1.0 or the merged Lento-Dex.
+2. Set the model paths in `configs/ruainfer/lento_3090_8gpu.yaml`. The `qwen27b` entry takes either Lento 1.0 or the [merged Lento-Dex](#merge-the-adapter-into-lento).
 3. Start the servers with `serve_lento.sh`. This uses six 24 GB GPUs.
 4. Run one episode with `run_lento_allegro.sh allegro_zeroshot 3 200`, or a whole test with the batch scripts below.
 
@@ -88,7 +104,8 @@ Between recording and training, `lento_dex/data/convert_rpent.py` turns recorded
 | `lento_dex/teacher/` | Scripted teacher and DAgger labeller |
 | `lento_dex/data/`, `lento_dex/train/` | Sample conversion, data selection and LoRA training |
 | `rpent_plugin/allegro/` | RPent robot plugin: the `set_grasp` tool and the edited prompt |
-| `scripts/` | Local tools: teacher benchmark, replay rendering, posture design |
+| `scripts/` | Adapter merging, teacher benchmark, replay rendering, posture design |
+| `checkpoints/lento-dex-v2-adapter/` | The trained LoRA adapter (Git LFS) |
 | `scripts/thu/` | Server scripts for serving, data collection, training and testing |
 | `assets/wonik_allegro/` | Allegro right hand model |
 

@@ -12,4 +12,5 @@ outputs/
 *.mp4
 *.npz
 videos/
-/checkpoints/
+/checkpoints/*
+!/checkpoints/lento-dex-v2-adapter/
